@@ -268,7 +268,7 @@ namespace EarlyUpdateCheck
 
       int result = SHFileOperation(ref lpFileOp);
       if (result == 0 && lpFileOp.fAnyOperationsAborted) result = -1;
-      PluginDebug.AddInfo("Move in UAC mode: " + result.ToString());
+      PluginDebug.AddInfo("Move in UAC mode: " + result.ToString(), 0, from.Replace("\0",""), sTemp.Replace("\0", ""));
       return result;
     }
 
@@ -295,7 +295,7 @@ namespace EarlyUpdateCheck
 
       int result = SHFileOperation(ref lpFileOp);
       if (result == 0 && lpFileOp.fAnyOperationsAborted) result = -1;
-      PluginDebug.AddInfo("Delete in UAC mode: " + result.ToString());
+      PluginDebug.AddInfo("Delete in UAC mode: " + result.ToString(), 0, from.Replace("\0", ""));
       return result;
     }
 
@@ -319,7 +319,7 @@ namespace EarlyUpdateCheck
       int result = SHFileOperation(ref lpFileOp);
       if (result == 0)
         success = !lpFileOp.fAnyOperationsAborted;
-      PluginDebug.AddInfo("Copy in UAC mode: " + success.ToString());
+      PluginDebug.AddInfo("Copy in UAC mode: " + success.ToString(), 0, result.ToString(), from.Replace("\0", ""), to.Replace("\0", ""));
       return success;
     }
   }

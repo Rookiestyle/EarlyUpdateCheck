@@ -155,10 +155,11 @@ namespace EarlyUpdateCheck
 
       foreach (string sFile in m_lFilesDelete)
       {
+        lMsg.Add("Delete (No UAC): " + sFile);
         try { File.Delete(sFile); }
         catch (Exception ex)
         {
-          lMsg.Add(ex.Message);
+          lMsg.Add("Delete error: " + ex.Message);
           //In case of dll files try moving it to a temp folder and delete them from temp
           //cf. https://github.com/Rookiestyle/EarlyUpdateCheck/issues/37
           try
@@ -166,7 +167,7 @@ namespace EarlyUpdateCheck
             File.Delete(sTemp);
             File.Move(sFile, sTemp);
           }
-          catch (Exception ex2) { lMsg.Add(ex2.Message); }
+          catch (Exception ex2) { lMsg.Add("Move error: " + ex2.Message); }
         }
       }
 
@@ -179,8 +180,9 @@ namespace EarlyUpdateCheck
           //Create target folder if required
           //CreateDirectory internally checks for existence
           //Thus, no need to check in our code
+          lMsg.Add("Move (No UAC): " + sFile + " -> " + sTargetFile);
           Directory.CreateDirectory(sFolder);
-          File.Copy(sFile, sTargetFile, true);
+            File.Copy(sFile, sTargetFile, true);
         }
         catch (Exception ex)
         {
