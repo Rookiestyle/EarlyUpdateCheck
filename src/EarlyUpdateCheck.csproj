@@ -69,6 +69,7 @@
     <Compile Include="TranslationUpdateForm.Designer.cs">
       <DependentUpon>TranslationUpdateForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="Utilities\KeeThemeStub.cs" />
     <Compile Include="Utilities\Tools_Options.cs" />
     <Compile Include="Utilities\Tools_Controls.cs" />
     <Compile Include="Utilities\Util.cs" />
@@ -106,15 +107,6 @@
     <ProjectReference Include="..\..\_KeePass_Source\KeePass\KeePass.csproj">
       <Project>{10938016-dee2-4a25-9a5a-8fd3444379ca}</Project>
       <Name>KeePass</Name>
-<!--
-  We do use the nuget package protobuf-net
-  Unfortunately, the dll files created during compile time won't be added to the plgx file
-  
-  We need to use plgxtool to add them
-  plgxtools does this using the PlgxReference tag which needs to be inside a ProjectReference
-  Using the reference to KeePass is a workaround and saves us from doing ExcludeFromPlgx for KeePass
-  -->
-      <PlgxReference>bin\Release\Ionic.Zip.Reduced.dll</PlgxReference>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

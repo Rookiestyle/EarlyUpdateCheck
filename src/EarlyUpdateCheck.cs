@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.Reflection;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 using KeePass.Forms;
@@ -648,7 +647,7 @@ namespace EarlyUpdateCheck
                 lvPlugins.KeyPress += LvPlugins_KeyPress;
                 bColumnAdded = true;
               }
-              ListViewItem.ListViewSubItem lvsiUpdate = new ListViewItem.ListViewSubItem(item, PluginTranslate.PluginUpdate);
+              ListViewItem.ListViewSubItem lvsiUpdate = new ListViewItem.ListViewSubItem(item, string.Empty);
               lvsiUpdate.Name = "EarlyUpdateCheck_UpdateColumn_Item" + item.Index.ToString();
               lvsiUpdate.Tag = kpu;
               item.SubItems.Add(lvsiUpdate);
@@ -669,7 +668,7 @@ namespace EarlyUpdateCheck
             bColumnAdded = true;
           }
           bFoundPluginUpdateDetails = true;
-          ListViewItem.ListViewSubItem lvsiUpdate = new ListViewItem.ListViewSubItem(item, PluginTranslate.PluginUpdate);
+          ListViewItem.ListViewSubItem lvsiUpdate = new ListViewItem.ListViewSubItem(item, string.Empty);
           lvsiUpdate.Name = "EarlyUpdateCheck_UpdateColumn_Item" + item.Index.ToString();
           lvsiUpdate.Tag = upd;
           item.SubItems.Add(lvsiUpdate);
@@ -903,13 +902,13 @@ namespace EarlyUpdateCheck
 
     private void LvPlugins_DrawColumnHeader(object sender, DrawListViewColumnHeaderEventArgs e)
     {
-      e.DrawDefault = true;
+      e.DrawDefault = !KeeThemeStub.Enabled;
     }
 
     private void LvPlugins_DrawSubItem(object sender, DrawListViewSubItemEventArgs e)
     {
       ListView lvPlugins = sender as ListView;
-      e.DrawDefault = true;
+      e.DrawDefault = !KeeThemeStub.Enabled;
 
       int iMaxColumns = -1;
       foreach (ListViewItem lvi in lvPlugins.Items)
@@ -1282,7 +1281,7 @@ namespace EarlyUpdateCheck
       options.gCheckSync.Checked = PluginConfig.Active;
       options.cbCheckSync.Checked = PluginConfig.CheckSync;
       options.gOneClickUpdate.Checked = PluginConfig.OneClickUpdate;
-      options.cbDownloadCurrentTranslation.Checked = PluginConfig.DownloadActiveLanguage;
+        options.cbDownloadCurrentTranslation.Checked = PluginConfig.DownloadActiveLanguage;
       options.UpdateExternalPluginUpdates = UpdatePlugins;
       options.cgKeePassUpdate.Checked = PluginConfig.KeePassUpdateActive;
       options.kpit = PluginConfig.KeePassInstallType;
