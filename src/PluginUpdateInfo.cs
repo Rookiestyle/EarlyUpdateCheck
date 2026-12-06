@@ -167,7 +167,10 @@ namespace EarlyUpdateCheck
             File.Delete(sTemp);
             File.Move(sFile, sTemp);
           }
-          catch (Exception ex2) { lMsg.Add("Move error: " + ex2.Message); }
+          catch (Exception ex2) 
+          { 
+            lMsg.Add("Move error: " + ex2.Message);
+          }
         }
       }
 
@@ -182,7 +185,7 @@ namespace EarlyUpdateCheck
           //Thus, no need to check in our code
           lMsg.Add("Move (No UAC): " + sFile + " -> " + sTargetFile);
           Directory.CreateDirectory(sFolder);
-            File.Copy(sFile, sTargetFile, true);
+          File.Copy(sFile, sTargetFile, true);
         }
         catch (Exception ex)
         {
@@ -578,7 +581,7 @@ namespace EarlyUpdateCheck
   {
     public string Title;
     public string VersionInstalledString;
-    public string VersionAvailableString; 
+    public string VersionAvailableString;
     public Version VersionInstalled
     {
       get { return new Version(VersionInstalledString); }
@@ -978,21 +981,30 @@ namespace EarlyUpdateCheck
             pb = null;
             using (Ionic.Zip.ZipFile z = Ionic.Zip.ZipFile.Read(ms))
             {
-              List<Ionic.Zip.ZipEntry> f = z.SelectEntries(sPattern) as List<Ionic.Zip.ZipEntry>;
-              using (MemoryStream msTarget = new MemoryStream())
+              //Always extract both, *.dll and *.plgx and let KeePass decide which one to use
+              List<Ionic.Zip.ZipEntry> f = z.SelectEntries("*.dll") as List<Ionic.Zip.ZipEntry>;
+              f.AddRange(z.SelectEntries("*.plgx") as List<Ionic.Zip.ZipEntry>);
+
+              for (int i = 0; i < f.Count; i++)
               {
-                f[0].Extract(msTarget);
-                pb = msTarget.ToArray();
-                string sTargetFile = UrlUtil.GetFileDirectory(m_lDownloaded[0], true, true) + f[0].FileName;
-                //target filename might contain directory seperators that need to be converted
-                sTargetFile = UrlUtil.ConvertSeparators(sTargetFile);
-                //Create target folder if required
-                //CreateDirectory internally checks for existence
-                //Thus, no need to check in our codd
-                Directory.CreateDirectory(UrlUtil.GetFileDirectory(sTargetFile, true, true));
-                File.WriteAllBytes(sTargetFile, pb);
-                m_lDownloaded[0] = sTargetFile;
-                PluginDebug.AddInfo("Other plugin update", 0, "Extracted file: " + f[0].FileName);
+                using (MemoryStream msTarget = new MemoryStream())
+                {
+                  f[i].Extract(msTarget);
+                  pb = msTarget.ToArray();
+                  string sTargetFile = UrlUtil.GetFileDirectory(m_lDownloaded[0], true, true) + f[i].FileName;
+                  //target filename might contain directory seperators that need to be converted
+                  sTargetFile = UrlUtil.ConvertSeparators(sTargetFile);
+                  //Create target folder if required
+                  //CreateDirectory internally checks for existence
+                  //Thus, no need to check in our codd
+                  Directory.CreateDirectory(UrlUtil.GetFileDirectory(sTargetFile, true, true));
+                  File.WriteAllBytes(sTargetFile, pb);
+                  if (m_lDownloaded.Count >= i) 
+                    m_lDownloaded.Add(sTargetFile);
+                  else 
+                    m_lDownloaded[i] = sTargetFile;
+                  PluginDebug.AddInfo("Other plugin update", 0, "Extracted file: " + f[i].FileName);
+                }
               }
             }
             return true;
@@ -1012,7 +1024,11 @@ namespace EarlyUpdateCheck
 
               z.ExtractAll(sTargetFileZip, Ionic.Zip.ExtractExistingFileAction.OverwriteSilently);
               List<string> lFiles = new List<string>();
-              foreach (var f in z.SelectEntries("*")) lFiles.Add(f.FileName + (f.IsDirectory ? " (directory)" : string.Empty));
+              foreach (var f in z.SelectEntries("*"))
+              {
+                lFiles.Add(f.FileName + (f.IsDirectory ? " (directory)" : string.Empty));
+                
+              }
               PluginDebug.AddInfo("Other plugin update", 0, lFiles.ToArray());
             }
             return true;
@@ -1114,7 +1130,7 @@ namespace EarlyUpdateCheck
   internal class OtherPluginNotSupported : PluginUpdate
   {
     internal OtherPluginNotSupported(string sPluginName) : base(null)
-    { 
+    {
       Ignore = true;
       SetTitle(sPluginName);
     }

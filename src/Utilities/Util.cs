@@ -272,6 +272,41 @@ namespace EarlyUpdateCheck
       return result;
     }
 
+    internal static int RenameFiles(string[] aFilesToRename, string[] aRenamed)
+    {
+      // 0 = success
+      // -1 = aborted by user
+      // other value = error
+
+      if (aFilesToRename.Length != aRenamed.Length) return -1;
+
+      int result = 0;
+
+      for (int i = 0; i < aFilesToRename.Length; i++)
+      {
+        string from = aFilesToRename[i] + "\0\0";
+
+        string to = aRenamed[i] + "\0\0";
+
+        SHFILEOPSTRUCT lpFileOp = new SHFILEOPSTRUCT();
+        lpFileOp.hwnd = IntPtr.Zero;
+        lpFileOp.wFunc = FILE_OP_TYPE.FO_RENAME;
+        lpFileOp.pFrom = from;
+        lpFileOp.pTo = to;
+        lpFileOp.fFlags = FILE_OP_FLAGS.FOF_NOCONFIRMMKDIR | FILE_OP_FLAGS.FOF_NOCONFIRMATION | FILE_OP_FLAGS.FOF_ALLOWUNDO | FILE_OP_FLAGS.FOF_MULTIDESTFILES;
+        lpFileOp.fAnyOperationsAborted = false;
+        lpFileOp.hNameMappings = IntPtr.Zero;
+        lpFileOp.lpszProgressTitle = string.Empty;
+
+        int result_single = SHFileOperation(ref lpFileOp);
+        if (result == 0 && lpFileOp.fAnyOperationsAborted) result_single = -1;
+        if (result_single < 0) result = -1;
+        PluginDebug.AddInfo("Move in UAC mode: " + result.ToString(), 0, from.Replace("\0", ""), to.Replace("\0", ""));
+      }
+
+      return result;
+    }
+
     internal static int DeleteFiles(params string[] files)
     {
       // 0 = success
@@ -301,6 +336,7 @@ namespace EarlyUpdateCheck
 
     internal static bool CopyFiles(string from, string to)
     {
+      FileCopier.MoveFilesToTemp(to);
       bool success = false;
 
       from += "*\0\0";
