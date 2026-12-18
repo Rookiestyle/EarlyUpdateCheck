@@ -349,7 +349,7 @@ namespace EarlyUpdateCheck
       if (lFilesToDelete.Count == 0) return 0;
 
       if (bShowMessage 
-        && (Tools.AskYesNo(PluginTranslate.TryUAC, PluginTranslate.PluginUpdateCaption) != DialogResult.Yes)) 
+        && (Tools.AskYesNo(string.Format(PluginTranslate.TryUACDeleteOldPluginFiles, PluginTranslate.PluginName), PluginTranslate.PluginUpdateCaption) != DialogResult.Yes)) 
           return -1;
       
       string from = string.Empty;
@@ -369,7 +369,7 @@ namespace EarlyUpdateCheck
 
       int result = SHFileOperation(ref lpFileOp);
       if (result == 0 && lpFileOp.fAnyOperationsAborted) result = -1;
-      PluginDebug.AddInfo("Delete in UAC mode: " + result.ToString("X8"));
+      PluginDebug.AddInfo("Delete in UAC mode: " + result.ToString("X8"), 0, from.Replace("\0", ""));
       return result;
     }
 
@@ -393,7 +393,7 @@ namespace EarlyUpdateCheck
       int result = SHFileOperation(ref lpFileOp);
       if (result == 0)
         success = !lpFileOp.fAnyOperationsAborted;
-      PluginDebug.AddInfo("Copy in UAC mode: " + result.ToString("X8") + " - " + success.ToString());
+      PluginDebug.AddInfo("Copy in UAC mode: " + result.ToString("X8") + " - " + success.ToString(), 0, from.Replace("\0", ""), to.Replace("\0", ""));
       return success;
     }
   }

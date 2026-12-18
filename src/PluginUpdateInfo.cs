@@ -989,6 +989,7 @@ namespace EarlyUpdateCheck
             using (Ionic.Zip.ZipFile z = Ionic.Zip.ZipFile.Read(ms))
             {
               List<Ionic.Zip.ZipEntry> f = z.SelectEntries(sPattern) as List<Ionic.Zip.ZipEntry>;
+              List<string> lExtracted = new List<string>();
               for (int i = 0; i < f.Count; i++)
               {
                 using (MemoryStream msTarget = new MemoryStream())
@@ -1005,9 +1006,10 @@ namespace EarlyUpdateCheck
                   File.WriteAllBytes(sTargetFile, pb);
                   if (i == 0) m_lDownloaded[0] = sTargetFile;
                   else m_lDownloaded.Add(sTargetFile);
-                  PluginDebug.AddInfo("Other plugin update", 0, "Extracted file: " + f[0].FileName);
+                  lExtracted.Add(f[i].FileName);
                 }
               }
+              PluginDebug.AddInfo("Other plugin update - extracted files", 0, lExtracted.ToArray());
             }
             return true;
           }

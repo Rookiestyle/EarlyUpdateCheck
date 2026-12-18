@@ -118,8 +118,10 @@ Update of language file {1} failed";
     public static readonly string TryUAC = @"Update could not be finished. Try alternative method?
 Windows may ask for administrator permission (UAC).";
     /// <summary>
-    /// Update could not be finished. Try alternative method?
-    /// This might show the UAC prompt.
+    /// {0} found old plugin files that could not be deleted during a previous update.
+    /// Do you want to delete these files now?
+    /// 
+    /// Windows may ask for administrator permission (UAC).
     /// </summary>
     public static readonly string TryUACDeleteOldPluginFiles = @"{0} found old plugin files that could not be deleted during a previous update.
 Do you want to delete these files now?
