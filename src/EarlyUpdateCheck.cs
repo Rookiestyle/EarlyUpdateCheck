@@ -130,6 +130,8 @@ namespace EarlyUpdateCheck
       PluginDebug.AddInfo("All plugins loaded", 0, DebugPrint);
       m_bRestartInvoke = false;
       m_bRestartTriggered = false;
+
+      PluginUpdateHandler.RemoveOldPluginFiles();
     }
 
     private void WindowAdded(object sender, GwmWindowEventArgs e)

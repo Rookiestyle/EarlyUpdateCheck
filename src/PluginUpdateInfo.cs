@@ -111,7 +111,7 @@ namespace EarlyUpdateCheck
             if (pu != null && Plugins.Find(x => x.Name == pu.Name) == null)
             {
               lPlugins.Add(pu);
-              if (pu.UpdatePossible) lPluginnames.Add(pu.Name);
+              if (pu.UpdatePossible) lPluginnames.Add(pu.ToString(true));
             }
           }
           catch (Exception ex) { PluginDebug.AddError(ex.Message, 0); }
@@ -143,47 +143,46 @@ namespace EarlyUpdateCheck
       else return MoveAllNonShieldified(sTempFolder, sTargetFolder, false);
     }
 
+    internal const string BACKUP_SUFFIX = ".euc.bak";
+    internal static void RemoveOldPluginFiles()
+    {
+      List<string> lFiles = UrlUtil.GetFilePaths(PluginsFolder, "*" + BACKUP_SUFFIX, SearchOption.AllDirectories);
+      if (lFiles.Count == 0) return;
+
+      var lMsg = new List<string>();
+      for (int i = lFiles.Count - 1; i >= 0; i--)
+      {
+        try
+        {
+          File.Delete(lFiles[i]);
+          lFiles.RemoveAt(i);
+        }
+        catch (Exception ex) { lMsg.Add(ex.Message); }
+      }
+      if (FileCopier.DeleteFiles(lFiles, true) == 0)
+        PluginDebug.AddSuccess("Deleted old plugin files", 0);
+      else
+        PluginDebug.AddError("Deleted old plugin files", 0, lMsg.ToArray());
+    }
+
     private static bool MoveAllNonShieldified(string sTempFolder, string sTargetFolder, bool bShieldifyTriedAndFailed)
     {
       bool bSuccess = true;
       List<string> lFiles = UrlUtil.GetFilePaths(sTempFolder, "*", SearchOption.AllDirectories);
       List<string> lMsg = new List<string>();
 
-      //dummy file name when move instead of delete is required
-      //simply pverwrite this file over and over again if reuired
-      string sTemp = GetTempFolder() + "old_plugin.dmy";
-
-      foreach (string sFile in m_lFilesDelete)
-      {
-        lMsg.Add("Delete (No UAC): " + sFile);
-        try { File.Delete(sFile); }
-        catch (Exception ex)
-        {
-          lMsg.Add("Delete error: " + ex.Message);
-          //In case of dll files try moving it to a temp folder and delete them from temp
-          //cf. https://github.com/Rookiestyle/EarlyUpdateCheck/issues/37
-          try
-          {
-            File.Delete(sTemp);
-            File.Move(sFile, sTemp);
-          }
-          catch (Exception ex2) 
-          { 
-            lMsg.Add("Move error: " + ex2.Message);
-          }
-        }
-      }
+      bSuccess = FileCopier.DeleteFilesNonShieldified(m_lFilesDelete, lMsg);
 
       foreach (string sFile in lFiles)
       {
         string sTargetFile = sFile.Replace(sTempFolder, sTargetFolder);
+        lMsg.Add("Move files: " + sFile + " - " + sTargetFile);
         try
         {
           string sFolder = UrlUtil.GetFileDirectory(sTargetFile, true, true);
           //Create target folder if required
           //CreateDirectory internally checks for existence
           //Thus, no need to check in our code
-          lMsg.Add("Move (No UAC): " + sFile + " -> " + sTargetFile);
           Directory.CreateDirectory(sFolder);
           File.Copy(sFile, sTargetFile, true);
         }
@@ -203,7 +202,10 @@ namespace EarlyUpdateCheck
           System.Diagnostics.Process.Start(sTempFolder);
         }
       }
-
+      else
+      {
+        PluginDebug.AddError("Success moving files", 0, lMsg.ToArray());
+      }
       m_lFilesDelete.Clear(); //Clear list after MovAllShieldified was tried as well
 
       return bSuccess;
@@ -219,23 +221,18 @@ namespace EarlyUpdateCheck
         return Tools.AskYesNo(PluginTranslate.TryUAC, PluginTranslate.PluginUpdateCaption);
       });
 
-      if (WinUtil.IsAtLeastWindowsVista && (NativeMethods.ShieldifyNativeDialog(DialogResult.Yes, f) == DialogResult.Yes))
+      if ((m_lFilesDelete.Count > 0) 
+        && WinUtil.IsAtLeastWindowsVista 
+        && (NativeMethods.ShieldifyNativeDialog(DialogResult.Yes, f) == DialogResult.Yes))
       {
+        FileCopier.DeleteFiles(m_lFilesDelete);
         if (m_lFilesDelete.Count > 0)
         {
-          int iDeleted = FileCopier.DeleteFiles(m_lFilesDelete.ToArray());
-          if (iDeleted == 0)
-          {
-            m_lFilesDelete.Clear();
-          }
-          else
-          {
-            //In case of dll files try moving it to a temp folder and delete them from temp
-            //cf. https://github.com/Rookiestyle/EarlyUpdateCheck/issues/37
-            if (m_lFilesDelete.Count > 0 && FileCopier.MoveFilesToTemp(m_lFilesDelete.ToArray()) <= 0) m_lFilesDelete.Clear();
-          }
+          //In case of dll files try moving it to a temp folder and delete them from temp
+          //cf. https://github.com/Rookiestyle/EarlyUpdateCheck/issues/37
+          if (FileCopier.MoveFilesToTemp(m_lFilesDelete) <= 0) m_lFilesDelete.Clear();
         }
-
+        
         bSuccess = FileCopier.CopyFiles(sTempFolder, sTargetFolder);
         if (!bSuccess) bOpenTempFolder = Tools.AskYesNo(PluginTranslate.PluginUpdateFailed, PluginTranslate.PluginUpdateCaption) == DialogResult.Yes;
       }
@@ -286,7 +283,7 @@ namespace EarlyUpdateCheck
         m_bCanShieldify = true;
         return;
       }
-
+      
       if (!(f is KeePass.Forms.KeyPromptForm || f is KeePass.Forms.KeyCreationForm)) return;
 
       if (m_bCanShieldify) m_bCanShieldify = !KeePass.Program.Config.Security.MasterKeyOnSecureDesktop;
@@ -362,7 +359,17 @@ namespace EarlyUpdateCheck
 
     public override string ToString()
     {
-      return Title + " - " + UpdateMode.ToString() + " (" + VersionInstalled.ToString() + " / " + VersionAvailable.ToString() + ")";
+      return ToString(false);
+    }
+
+    public string ToString(bool bVerbose)
+    {
+      var sReturn = Title + " - " + UpdateMode.ToString() + " (" + VersionInstalled.ToString() + " / " + VersionAvailable.ToString() + ")";
+      if (bVerbose)
+      {
+        sReturn += " - " + PluginFile;
+      }
+      return sReturn;
     }
 
     internal bool UpdatePossible { get { return !Ignore && !string.IsNullOrEmpty(PluginUpdateURL) && UpdateMode != UpdateOtherPluginMode.Unknown; } }
@@ -581,7 +588,7 @@ namespace EarlyUpdateCheck
   {
     public string Title;
     public string VersionInstalledString;
-    public string VersionAvailableString;
+    public string VersionAvailableString; 
     public Version VersionInstalled
     {
       get { return new Version(VersionInstalledString); }
@@ -981,10 +988,7 @@ namespace EarlyUpdateCheck
             pb = null;
             using (Ionic.Zip.ZipFile z = Ionic.Zip.ZipFile.Read(ms))
             {
-              //Always extract both, *.dll and *.plgx and let KeePass decide which one to use
-              List<Ionic.Zip.ZipEntry> f = z.SelectEntries("*.dll") as List<Ionic.Zip.ZipEntry>;
-              f.AddRange(z.SelectEntries("*.plgx") as List<Ionic.Zip.ZipEntry>);
-
+              List<Ionic.Zip.ZipEntry> f = z.SelectEntries(sPattern) as List<Ionic.Zip.ZipEntry>;
               for (int i = 0; i < f.Count; i++)
               {
                 using (MemoryStream msTarget = new MemoryStream())
@@ -999,11 +1003,9 @@ namespace EarlyUpdateCheck
                   //Thus, no need to check in our codd
                   Directory.CreateDirectory(UrlUtil.GetFileDirectory(sTargetFile, true, true));
                   File.WriteAllBytes(sTargetFile, pb);
-                  if (m_lDownloaded.Count >= i) 
-                    m_lDownloaded.Add(sTargetFile);
-                  else 
-                    m_lDownloaded[i] = sTargetFile;
-                  PluginDebug.AddInfo("Other plugin update", 0, "Extracted file: " + f[i].FileName);
+                  if (i == 0) m_lDownloaded[0] = sTargetFile;
+                  else m_lDownloaded.Add(sTargetFile);
+                  PluginDebug.AddInfo("Other plugin update", 0, "Extracted file: " + f[0].FileName);
                 }
               }
             }
@@ -1024,11 +1026,7 @@ namespace EarlyUpdateCheck
 
               z.ExtractAll(sTargetFileZip, Ionic.Zip.ExtractExistingFileAction.OverwriteSilently);
               List<string> lFiles = new List<string>();
-              foreach (var f in z.SelectEntries("*"))
-              {
-                lFiles.Add(f.FileName + (f.IsDirectory ? " (directory)" : string.Empty));
-                
-              }
+              foreach (var f in z.SelectEntries("*")) lFiles.Add(f.FileName + (f.IsDirectory ? " (directory)" : string.Empty));
               PluginDebug.AddInfo("Other plugin update", 0, lFiles.ToArray());
             }
             return true;
@@ -1130,7 +1128,7 @@ namespace EarlyUpdateCheck
   internal class OtherPluginNotSupported : PluginUpdate
   {
     internal OtherPluginNotSupported(string sPluginName) : base(null)
-    {
+    { 
       Ignore = true;
       SetTitle(sPluginName);
     }

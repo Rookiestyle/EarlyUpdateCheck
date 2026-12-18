@@ -78,7 +78,14 @@ Update of language file {1} failed</value>
   <item>
     <key>TryUAC</key>
     <value>Update could not be finished. Try alternative method?
-This might show the UAC prompt.</value>
+Windows may ask for administrator permission (UAC).</value>
+  </item>
+  <item>
+    <key>TryUACDeleteOldPluginFiles</key>
+    <value>{0} found old plugin files that could not be deleted during a previous update.
+Do you want to delete these files now?
+
+Windows may ask for administrator permission (UAC).</value>
   </item>
   <item>
     <key>OpenTempFolder</key>

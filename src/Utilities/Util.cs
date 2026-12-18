@@ -5,7 +5,12 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 using System.Xml.Serialization;
+using KeePass.Util;
+using KeePassLib;
+using KeePassLib.Delegates;
+using KeePassLib.Utility;
 using PluginTools;
+using PluginTranslation;
 
 namespace EarlyUpdateCheck
 {
@@ -243,78 +248,112 @@ namespace EarlyUpdateCheck
       FOF_NORECURSEREPARSE = 0x8000,
     }
 
-    internal static int MoveFilesToTemp(params string[] files)
+    internal static bool DeleteFilesNonShieldified(List<string> lFilesToDelete, List<string> lMessages)
+    {
+      if (lFilesToDelete.Count == 0) return true;
+      //if (lMessages == null) lMessages = new List<string>();
+      var lMsg = new List<string>();
+
+      //dummy file name when move instead of delete is required
+      //simply pverwrite this file over and over again if reuired
+      string sTemp = PluginUpdateHandler.GetTempFolder() + "old_plugin.dmy";
+
+      for (int i = lFilesToDelete.Count - 1; i >= 0; i--)
+      {
+        var sFile = lFilesToDelete[i];
+        lMsg.Add("Delete file: " + sFile);
+        try
+        {
+          File.Delete(sFile);
+          lFilesToDelete.RemoveAt(i);
+        }
+        catch (Exception ex)
+        {
+          try
+          {
+            File.Delete(sTemp);
+            File.Move(sFile, sTemp);
+            if (File.Exists(sFile)) lMsg.Add(ex.Message);
+            else lFilesToDelete.RemoveAt(i);
+          }
+          catch { }
+        }
+      }
+      if (lMessages != null) lMessages.AddRange(lMsg);
+
+      return lFilesToDelete.Count == 0;
+    }
+
+    private static int MoveFilesToTemp_Internal(List<string> lFilesToDelete, List<string> lNewFileNames = null)
     {
       // 0 = success
       // -1 = aborted by user
       // other value = error
 
+      string sTemp = string.Empty;
       string from = string.Empty;
-      foreach (string file in files)
-        from += file + "\0";
+      if (lNewFileNames != null && lFilesToDelete.Count != lNewFileNames.Count)
+        return -2;
+
+      for (int i = 0; i < lFilesToDelete.Count; i++) {
+        if (!File.Exists(lFilesToDelete[i])) continue;
+        from += lFilesToDelete[i] + "\0";
+        if (lNewFileNames != null)
+          sTemp += lNewFileNames[i] + "\0";
+      }
       from += "\0";
-
-      string sTemp = PluginUpdateHandler.GetTempFolder() + "\0\0";
-
+      if (string.IsNullOrEmpty(sTemp)) sTemp = PluginUpdateHandler.GetTempFolder() + "\0";
+      sTemp += "\0";
+      
       SHFILEOPSTRUCT lpFileOp = new SHFILEOPSTRUCT();
       lpFileOp.hwnd = IntPtr.Zero;
       lpFileOp.wFunc = FILE_OP_TYPE.FO_MOVE;
       lpFileOp.pFrom = from;
       lpFileOp.pTo = sTemp;
       lpFileOp.fFlags = FILE_OP_FLAGS.FOF_NOCONFIRMMKDIR | FILE_OP_FLAGS.FOF_NOCONFIRMATION | FILE_OP_FLAGS.FOF_ALLOWUNDO;
+      if (lNewFileNames != null) lpFileOp.fFlags  |= FILE_OP_FLAGS.FOF_MULTIDESTFILES;
       lpFileOp.fAnyOperationsAborted = false;
       lpFileOp.hNameMappings = IntPtr.Zero;
       lpFileOp.lpszProgressTitle = string.Empty;
 
       int result = SHFileOperation(ref lpFileOp);
       if (result == 0 && lpFileOp.fAnyOperationsAborted) result = -1;
-      PluginDebug.AddInfo("Move in UAC mode: " + result.ToString(), 0, from.Replace("\0",""), sTemp.Replace("\0", ""));
+      PluginDebug.AddInfo("Move in UAC mode: " + result.ToString("X8"));
       return result;
     }
-
-    internal static int RenameFiles(string[] aFilesToRename, string[] aRenamed)
+    internal static int MoveFilesToTemp(List<string> lFilesToDelete)
     {
-      // 0 = success
-      // -1 = aborted by user
-      // other value = error
-
-      if (aFilesToRename.Length != aRenamed.Length) return -1;
-
-      int result = 0;
-
-      for (int i = 0; i < aFilesToRename.Length; i++)
+      if (lFilesToDelete.Count == 0) return 0;
+      int iResult = MoveFilesToTemp_Internal(lFilesToDelete);
+      if (iResult != 0)
       {
-        string from = aFilesToRename[i] + "\0\0";
-
-        string to = aRenamed[i] + "\0\0";
-
-        SHFILEOPSTRUCT lpFileOp = new SHFILEOPSTRUCT();
-        lpFileOp.hwnd = IntPtr.Zero;
-        lpFileOp.wFunc = FILE_OP_TYPE.FO_RENAME;
-        lpFileOp.pFrom = from;
-        lpFileOp.pTo = to;
-        lpFileOp.fFlags = FILE_OP_FLAGS.FOF_NOCONFIRMMKDIR | FILE_OP_FLAGS.FOF_NOCONFIRMATION | FILE_OP_FLAGS.FOF_ALLOWUNDO | FILE_OP_FLAGS.FOF_MULTIDESTFILES;
-        lpFileOp.fAnyOperationsAborted = false;
-        lpFileOp.hNameMappings = IntPtr.Zero;
-        lpFileOp.lpszProgressTitle = string.Empty;
-
-        int result_single = SHFileOperation(ref lpFileOp);
-        if (result == 0 && lpFileOp.fAnyOperationsAborted) result_single = -1;
-        if (result_single < 0) result = -1;
-        PluginDebug.AddInfo("Move in UAC mode: " + result.ToString(), 0, from.Replace("\0", ""), to.Replace("\0", ""));
+        List<string> lNewFileNames = new List<string>();
+        foreach (string file in lFilesToDelete)
+        {
+          var sNewFileName = UrlUtil.StripExtension(file) + PluginUpdateHandler.BACKUP_SUFFIX;
+          int iAttempt = 1;
+          while (File.Exists(sNewFileName) || lNewFileNames.Contains(sNewFileName))
+            sNewFileName = UrlUtil.StripExtension(file) + iAttempt.ToString() + PluginUpdateHandler.BACKUP_SUFFIX;
+          lNewFileNames.Add(sNewFileName);
+        }
+        iResult = MoveFilesToTemp_Internal(lFilesToDelete, lNewFileNames);
       }
-
-      return result;
+      return iResult;
     }
 
-    internal static int DeleteFiles(params string[] files)
+    internal static int DeleteFiles(List<string> lFilesToDelete, bool bShowMessage = false)
     {
       // 0 = success
       // -1 = aborted by user
       // other value = error
+      if (lFilesToDelete.Count == 0) return 0;
 
+      if (bShowMessage 
+        && (Tools.AskYesNo(PluginTranslate.TryUAC, PluginTranslate.PluginUpdateCaption) != DialogResult.Yes)) 
+          return -1;
+      
       string from = string.Empty;
-      foreach (string file in files)
+      foreach (string file in lFilesToDelete)
         from += file + "\0";
       from += "\0";
 
@@ -330,13 +369,12 @@ namespace EarlyUpdateCheck
 
       int result = SHFileOperation(ref lpFileOp);
       if (result == 0 && lpFileOp.fAnyOperationsAborted) result = -1;
-      PluginDebug.AddInfo("Delete in UAC mode: " + result.ToString(), 0, from.Replace("\0", ""));
+      PluginDebug.AddInfo("Delete in UAC mode: " + result.ToString("X8"));
       return result;
     }
 
     internal static bool CopyFiles(string from, string to)
     {
-      FileCopier.MoveFilesToTemp(to);
       bool success = false;
 
       from += "*\0\0";
@@ -355,7 +393,7 @@ namespace EarlyUpdateCheck
       int result = SHFileOperation(ref lpFileOp);
       if (result == 0)
         success = !lpFileOp.fAnyOperationsAborted;
-      PluginDebug.AddInfo("Copy in UAC mode: " + success.ToString(), 0, result.ToString(), from.Replace("\0", ""), to.Replace("\0", ""));
+      PluginDebug.AddInfo("Copy in UAC mode: " + result.ToString("X8") + " - " + success.ToString());
       return success;
     }
   }

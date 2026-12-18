@@ -4,7 +4,7 @@
     Increment the TranslationVersion every time the translation file is updated
 	Also update the version.info file
   -->
-  <TranslationVersion>9</TranslationVersion>
+  <TranslationVersion>10</TranslationVersion>
   <item>
     <key>Active</key>
     <value>Aktiv</value>
@@ -79,6 +79,13 @@ Das Update der Sprachdatei {1} ist fehlgeschlagen.</value>
     <key>TryUAC</key>
     <value>Das Update konnte nicht abgeschlossen werden. Alternative Möglichkeit versuchen?
 Die Windows Benutzerkontensteuerung wird eventuell angezeigt und muss bestätigt werden.</value>
+  </item>
+  <item>
+    <key>TryUACDeleteOldPluginFiles</key>
+    <value>{0} hat alte Plugin-Dateien gefunden, die bei einem früheren Update nicht gelöscht werden konnten.
+Sollen diese Dateien jetzt gelöscht werden?
+
+Windows fordert möglicherweise Administratorrechte an (UAC).</value>
   </item>
   <item>
     <key>OpenTempFolder</key>
