@@ -178,7 +178,7 @@ namespace EarlyUpdateCheck
         if ((Version)pu.VersionInstalled < (Version)pu.VersionAvailable)
         {
           lvItem.SubItems[1].Text += " (" + pu.VersionAvailable.ToString() + ")";
-          lvItem.ForeColor = Color.Red; 
+          lvItem.ForeColor = Color.Red;
           lvItem.SubItems[1].Tag = pu;
         }
       }
@@ -339,7 +339,7 @@ namespace EarlyUpdateCheck
                 bUpdAvail = true;
                 //break; No break, we want to know details for all plugins to shjow them in the plugins form
               }
-              else if  (uc.Status == UpdateComponentStatus.NewVerAvailable)
+              else if (uc.Status == UpdateComponentStatus.NewVerAvailable)
               {
                 var opns = new OtherPluginNotSupported(uc.Name);
                 opns.SetData(uc);
@@ -1283,7 +1283,7 @@ namespace EarlyUpdateCheck
       options.gCheckSync.Checked = PluginConfig.Active;
       options.cbCheckSync.Checked = PluginConfig.CheckSync;
       options.gOneClickUpdate.Checked = PluginConfig.OneClickUpdate;
-        options.cbDownloadCurrentTranslation.Checked = PluginConfig.DownloadActiveLanguage;
+      options.cbDownloadCurrentTranslation.Checked = PluginConfig.DownloadActiveLanguage;
       options.UpdateExternalPluginUpdates = UpdatePlugins;
       options.cgKeePassUpdate.Checked = PluginConfig.KeePassUpdateActive;
       options.kpit = PluginConfig.KeePassInstallType;

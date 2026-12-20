@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -14,6 +14,7 @@ using PluginTranslation;
 
 namespace EarlyUpdateCheck
 {
+
   internal enum UpdateCheckType
   {
     NotRequired = 0,

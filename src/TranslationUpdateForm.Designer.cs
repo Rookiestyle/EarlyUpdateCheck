@@ -1,4 +1,4 @@
-﻿namespace EarlyUpdateCheck
+namespace EarlyUpdateCheck
 {
 	partial class TranslationUpdateForm
 	{

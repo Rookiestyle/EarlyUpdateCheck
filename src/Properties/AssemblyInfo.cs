@@ -14,7 +14,7 @@ One-click update for both KeePass and plugins")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("rookiestyle")]
 [assembly: AssemblyProduct("KeePass Plugin")]
-[assembly: AssemblyCopyright("Copyright © rookiestyle")]
+[assembly: AssemblyCopyright("Copyright Â© rookiestyle")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 // This sets the default COM visibility of types in the assembly to invisible.
