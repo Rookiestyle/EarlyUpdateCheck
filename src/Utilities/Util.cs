@@ -8,6 +8,7 @@ using System.Xml.Serialization;
 using KeePass.Util;
 using KeePassLib;
 using KeePassLib.Delegates;
+using KeePassLib.Native;
 using KeePassLib.Utility;
 using PluginTools;
 using PluginTranslation;
@@ -249,7 +250,7 @@ namespace EarlyUpdateCheck
       FOF_NORECURSEREPARSE = 0x8000,
     }
 
-    internal static bool DeleteFilesNonShieldified(List<string> lFilesToDelete, List<string> lMessages)
+    internal static bool DeleteOrMoveFilesNonShieldified(List<string> lFilesToDelete, List<string> lMessages)
     {
       if (lFilesToDelete.Count == 0) return true;
       //if (lMessages == null) lMessages = new List<string>();
@@ -270,14 +271,10 @@ namespace EarlyUpdateCheck
         }
         catch (Exception ex)
         {
-          try
-          {
-            File.Delete(sTemp);
-            File.Move(sFile, sTemp);
-            if (File.Exists(sFile)) lMsg.Add(ex.Message);
-            else lFilesToDelete.RemoveAt(i);
-          }
-          catch { }
+          if (MoveNonShieldified(sFile, sTemp, lMsg))
+            lFilesToDelete.RemoveAt(i);
+          else
+            lMsg.Add(ex.Message);
         }
       }
       if (lMessages != null) lMessages.AddRange(lMsg);
@@ -285,7 +282,38 @@ namespace EarlyUpdateCheck
       return lFilesToDelete.Count == 0;
     }
 
-    private static int MoveFilesToTemp_Internal(List<string> lFilesToDelete, List<string> lNewFileNames = null)
+    private static bool MoveNonShieldified(string sFile, string sTemp, List<string> lMsg)
+    {
+      //Try moving to %TEMP% first
+      try
+      {
+        File.Delete(sTemp);
+        File.Move(sFile, sTemp);
+        return true;
+      }
+      catch 
+      {
+        lMsg.Add("Error moving: " + sFile + " - " + sTemp);
+      }
+
+      //Try renaming in current folder
+      List<string> lNewFileNames = new List<string>();
+      string sNewFileName = GetTempFilenameInCurrentFolder(lNewFileNames, sFile);
+
+      try
+      {
+        File.Delete(sNewFileName);
+        File.Move(sFile, sNewFileName);
+        return true;
+      }
+      catch 
+      {
+        lMsg.Add("Error moving: " + sFile +" - " + sNewFileName);
+      }
+      return false;
+    }
+
+    private static bool MoveFilesToTemp_Internal(List<string> lFilesToDelete, List<string> lNewFileNames = null)
     {
       // 0 = success
       // -1 = aborted by user
@@ -294,7 +322,7 @@ namespace EarlyUpdateCheck
       string sTemp = string.Empty;
       string from = string.Empty;
       if (lNewFileNames != null && lFilesToDelete.Count != lNewFileNames.Count)
-        return -2;
+        return false;
 
       for (int i = 0; i < lFilesToDelete.Count; i++) {
         if (!File.Exists(lFilesToDelete[i])) continue;
@@ -320,38 +348,60 @@ namespace EarlyUpdateCheck
       int result = SHFileOperation(ref lpFileOp);
       if (result == 0 && lpFileOp.fAnyOperationsAborted) result = -1;
       PluginDebug.AddInfo("Move in UAC mode: " + result.ToString("X8"));
-      return result;
+
+      RemoveNonExisting(lFilesToDelete);
+
+      return lFilesToDelete.Count == 0;
     }
-    internal static int MoveFilesToTemp(List<string> lFilesToDelete)
+
+    private static void RemoveNonExisting(List<string> lFilesToDelete)
     {
-      if (lFilesToDelete.Count == 0) return 0;
-      int iResult = MoveFilesToTemp_Internal(lFilesToDelete);
-      if (iResult != 0)
+      for (int i = lFilesToDelete.Count - 1; i >= 0; i--)
+      {
+        if (!File.Exists(lFilesToDelete[i])) lFilesToDelete.RemoveAt(i);
+      }
+    }
+
+    internal static bool MoveFilesToTemp(List<string> lFilesToDelete)
+    {
+      if (lFilesToDelete.Count == 0) return true;
+      if (NativeLib.IsUnix()) return false;
+      var bResult = MoveFilesToTemp_Internal(lFilesToDelete);
+      if (!bResult)
       {
         List<string> lNewFileNames = new List<string>();
         foreach (string file in lFilesToDelete)
         {
-          var sNewFileName = UrlUtil.StripExtension(file) + PluginUpdateHandler.BACKUP_SUFFIX;
-          int iAttempt = 1;
-          while (File.Exists(sNewFileName) || lNewFileNames.Contains(sNewFileName))
-            sNewFileName = UrlUtil.StripExtension(file) + iAttempt.ToString() + PluginUpdateHandler.BACKUP_SUFFIX;
-          lNewFileNames.Add(sNewFileName);
+          GetTempFilenameInCurrentFolder(lNewFileNames, file); 
         }
-        iResult = MoveFilesToTemp_Internal(lFilesToDelete, lNewFileNames);
+        bResult = MoveFilesToTemp_Internal(lFilesToDelete, lNewFileNames);
       }
-      return iResult;
+      return bResult;
     }
 
-    internal static int DeleteFiles(List<string> lFilesToDelete, bool bShowMessage = false)
+    private static string GetTempFilenameInCurrentFolder(List<string> lNewFileNames, string file)
+    {
+      var sFileWithoutExtension = UrlUtil.StripExtension(file);
+      var sNewFileName = file;
+      int iAttempt = 1;
+      while (File.Exists(sNewFileName) || lNewFileNames.Contains(sNewFileName))
+        sNewFileName = sFileWithoutExtension + iAttempt.ToString() + PluginUpdateHandler.BACKUP_SUFFIX;
+      lNewFileNames.Add(sNewFileName);
+      return sNewFileName;
+    }
+
+    internal static bool DeleteFiles(List<string> lFilesToDelete, bool bShowMessage = false)
     {
       // 0 = success
       // -1 = aborted by user
       // other value = error
-      if (lFilesToDelete.Count == 0) return 0;
+      if (lFilesToDelete.Count == 0) return true;
+
+      if (NativeLib.IsUnix()) return false;
 
       if (bShowMessage 
         && (Tools.AskYesNo(string.Format(PluginTranslate.TryUACDeleteOldPluginFiles, PluginTranslate.PluginName), PluginTranslate.PluginUpdateCaption) != DialogResult.Yes)) 
-          return -1;
+          return false;
       
       string from = string.Empty;
       foreach (string file in lFilesToDelete)
@@ -364,6 +414,7 @@ namespace EarlyUpdateCheck
       lpFileOp.pFrom = from;
       lpFileOp.pTo = "\0\0";
       lpFileOp.fFlags = FILE_OP_FLAGS.FOF_NOCONFIRMATION | FILE_OP_FLAGS.FOF_ALLOWUNDO;
+      lpFileOp.fFlags |= FILE_OP_FLAGS.FOF_NOERRORUI;
       lpFileOp.fAnyOperationsAborted = false;
       lpFileOp.hNameMappings = IntPtr.Zero;
       lpFileOp.lpszProgressTitle = string.Empty;
@@ -371,13 +422,15 @@ namespace EarlyUpdateCheck
       int result = SHFileOperation(ref lpFileOp);
       if (result == 0 && lpFileOp.fAnyOperationsAborted) result = -1;
       PluginDebug.AddInfo("Delete in UAC mode: " + result.ToString("X8"), 0, from.Replace("\0", ""));
-      return result;
+
+      RemoveNonExisting(lFilesToDelete);
+      return lFilesToDelete.Count == 0;
     }
 
     internal static bool CopyFiles(string from, string to)
     {
       bool success = false;
-
+      if (NativeLib.IsUnix()) return false;
       from += "*\0\0";
       to += "\0\0";
 

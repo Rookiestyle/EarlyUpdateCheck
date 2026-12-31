@@ -9,6 +9,7 @@ using System.Xml.Serialization;
 using KeePass.Plugins;
 using KeePass.Util;
 using KeePassLib.Delegates;
+using KeePassLib.Native;
 using KeePassLib.Utility;
 using PluginTools;
 using PluginTranslation;
@@ -139,8 +140,22 @@ namespace EarlyUpdateCheck
     internal static bool MoveAll(string sTempFolder)
     {
       string sTargetFolder = PluginUpdateHandler.PluginsFolder;
-      if (MustShieldify) return MoveAllShieldified(sTempFolder, sTargetFolder, false);
-      else return MoveAllNonShieldified(sTempFolder, sTargetFolder, false);
+      PluginDebug.AddInfo("Move new files", 0, "Must shieldify: " + MustShieldify.ToString(), 
+        "Can shieldify: " + CanShieldify.ToString(),
+        sTempFolder);
+      bool bSuccess = false;
+      if (!MustShieldify)
+        bSuccess = MoveAllNonShieldified(sTempFolder, sTargetFolder);
+      if (!bSuccess)
+        bSuccess = MoveAllShieldified(sTempFolder, sTargetFolder);
+
+      if (!bSuccess && 
+        Tools.AskYesNo(PluginTranslate.PluginUpdateFailed, PluginTranslate.PluginUpdateCaption) == DialogResult.Yes)
+      {
+        System.Diagnostics.Process.Start(sTempFolder);
+      }
+      m_lFilesDelete.Clear();
+      return bSuccess;
     }
 
     internal const string BACKUP_SUFFIX = ".euc.bak";
@@ -159,19 +174,18 @@ namespace EarlyUpdateCheck
         }
         catch (Exception ex) { lMsg.Add(ex.Message); }
       }
-      if (FileCopier.DeleteFiles(lFiles, true) == 0)
+      if (FileCopier.DeleteFiles(lFiles, true))
         PluginDebug.AddSuccess("Deleted old plugin files", 0);
       else
         PluginDebug.AddError("Deleted old plugin files", 0, lMsg.ToArray());
     }
 
-    private static bool MoveAllNonShieldified(string sTempFolder, string sTargetFolder, bool bShieldifyTriedAndFailed)
+    private static bool MoveAllNonShieldified(string sTempFolder, string sTargetFolder)
     {
-      bool bSuccess = true;
       List<string> lFiles = UrlUtil.GetFilePaths(sTempFolder, "*", SearchOption.AllDirectories);
       List<string> lMsg = new List<string>();
 
-      bSuccess = FileCopier.DeleteFilesNonShieldified(m_lFilesDelete, lMsg);
+      bool bSuccess = FileCopier.DeleteOrMoveFilesNonShieldified(m_lFilesDelete, lMsg);
 
       foreach (string sFile in lFiles)
       {
@@ -194,51 +208,42 @@ namespace EarlyUpdateCheck
       }
       if (!bSuccess)
       {
-        if (bShieldifyTriedAndFailed) lMsg.Insert(0, "UAC not possible, secure desktop was shown at least once");
         PluginDebug.AddError("Error moving files", 0, lMsg.ToArray());
-        if (WinUtil.IsAtLeastWindowsVista && !bShieldifyTriedAndFailed) return MoveAllShieldified(sTempFolder, sTargetFolder, true);
-        if (Tools.AskYesNo(PluginTranslate.PluginUpdateFailed, PluginTranslate.PluginUpdateCaption) == DialogResult.Yes)
-        {
-          System.Diagnostics.Process.Start(sTempFolder);
-        }
       }
       else
       {
         PluginDebug.AddError("Success moving files", 0, lMsg.ToArray());
       }
-      m_lFilesDelete.Clear(); //Clear list after MovAllShieldified was tried as well
-
+      
       return bSuccess;
     }
 
-    private static bool MoveAllShieldified(string sTempFolder, string sTargetFolder, bool bOnlyTryShieldify)
+    private static bool MoveAllShieldified(string sTempFolder, string sTargetFolder)
     {
-      if (!CanShieldify) return MoveAllNonShieldified(sTempFolder, sTargetFolder, true);
       bool bSuccess = false;
-      bool bOpenTempFolder = false;
+      if (NativeLib.IsUnix()) return bSuccess;
       GFunc<DialogResult> f = new GFunc<DialogResult>(() =>
       {
         return Tools.AskYesNo(PluginTranslate.TryUAC, PluginTranslate.PluginUpdateCaption);
       });
 
-      if ((m_lFilesDelete.Count > 0) 
-        && WinUtil.IsAtLeastWindowsVista 
-        && (NativeMethods.ShieldifyNativeDialog(DialogResult.Yes, f) == DialogResult.Yes))
+      bool bTryFileCopier = false;
+
+      if (WinUtil.IsAtLeastWindowsVista && CanShieldify)
+        bTryFileCopier = NativeMethods.ShieldifyNativeDialog(DialogResult.Yes, f) == DialogResult.Yes;
+      else
+        bTryFileCopier = f() == DialogResult.Yes;
+      if (bTryFileCopier)
       {
+        //Delete and move files that could not be deleted
         FileCopier.DeleteFiles(m_lFilesDelete);
         if (m_lFilesDelete.Count > 0)
-        {
-          //In case of dll files try moving it to a temp folder and delete them from temp
-          //cf. https://github.com/Rookiestyle/EarlyUpdateCheck/issues/37
-          if (FileCopier.MoveFilesToTemp(m_lFilesDelete) <= 0) m_lFilesDelete.Clear();
-        }
-        
+          PluginDebug.AddError("Could not delete (SHFileOperation)", 0, m_lFilesDelete.ToArray());
+        FileCopier.MoveFilesToTemp(m_lFilesDelete);
+        if (m_lFilesDelete.Count > 0)
+          PluginDebug.AddError("Could not move (SHFileOperation)", 0, m_lFilesDelete.ToArray());
         bSuccess = FileCopier.CopyFiles(sTempFolder, sTargetFolder);
-        if (!bSuccess) bOpenTempFolder = Tools.AskYesNo(PluginTranslate.PluginUpdateFailed, PluginTranslate.PluginUpdateCaption) == DialogResult.Yes;
       }
-      else if (!bOnlyTryShieldify) bOpenTempFolder = Tools.AskYesNo(PluginTranslate.OpenTempFolder, PluginTranslate.PluginUpdateCaption) == DialogResult.Yes;
-
-      if (bOpenTempFolder) System.Diagnostics.Process.Start(sTempFolder);
 
       return bSuccess;
     }
@@ -278,12 +283,6 @@ namespace EarlyUpdateCheck
     //SHFileOperation cannot be used if KeePass secure desktop has been shown before
     public static void CheckCanShieldify(Form f)
     {
-      if (!MustShieldify)
-      {
-        m_bCanShieldify = true;
-        return;
-      }
-      
       if (!(f is KeePass.Forms.KeyPromptForm || f is KeePass.Forms.KeyCreationForm)) return;
 
       if (m_bCanShieldify) m_bCanShieldify = !KeePass.Program.Config.Security.MasterKeyOnSecureDesktop;
@@ -969,6 +968,7 @@ namespace EarlyUpdateCheck
 
     private bool PreProcessDownload(string sTargetFolder)
     {
+      var iFilesExtracted = 0;
       switch (UpdateMode)
       {
         case UpdateOtherPluginMode.PlgxDirect:
@@ -1004,6 +1004,7 @@ namespace EarlyUpdateCheck
                   //Thus, no need to check in our codd
                   Directory.CreateDirectory(UrlUtil.GetFileDirectory(sTargetFile, true, true));
                   File.WriteAllBytes(sTargetFile, pb);
+                  iFilesExtracted++;
                   if (i == 0) m_lDownloaded[0] = sTargetFile;
                   else m_lDownloaded.Add(sTargetFile);
                   lExtracted.Add(f[i].FileName);
@@ -1011,7 +1012,7 @@ namespace EarlyUpdateCheck
               }
               PluginDebug.AddInfo("Other plugin update - extracted files", 0, lExtracted.ToArray());
             }
-            return true;
+            return iFilesExtracted > 0;
           }
         case UpdateOtherPluginMode.ZipExtractAll:
           string sSourceZip = m_lDownloaded[0];
@@ -1028,10 +1029,14 @@ namespace EarlyUpdateCheck
 
               z.ExtractAll(sTargetFileZip, Ionic.Zip.ExtractExistingFileAction.OverwriteSilently);
               List<string> lFiles = new List<string>();
-              foreach (var f in z.SelectEntries("*")) lFiles.Add(f.FileName + (f.IsDirectory ? " (directory)" : string.Empty));
+              foreach (var f in z.SelectEntries("*"))
+              {
+                lFiles.Add(f.FileName + (f.IsDirectory ? " (directory)" : string.Empty));
+                iFilesExtracted++;
+              }
               PluginDebug.AddInfo("Other plugin update", 0, lFiles.ToArray());
             }
-            return true;
+            return iFilesExtracted > 0;
           }
         default: return false;
       }
@@ -1095,7 +1100,8 @@ namespace EarlyUpdateCheck
       string sOldFile = UrlUtil.GetFileName(MergeInVersion(false));
 
       if (string.Compare(sNewFile, sOldFile, true) == 0) sOldFile = UrlUtil.GetFileName(PluginFile);
-      if (string.Compare(sNewFile, sOldFile, true) == 0) return true;
+      if (string.Compare(sNewFile, sOldFile, true) == 0 && 
+        UrlUtil.GetExtension(sNewFile).ToLowerInvariant() != "dll") return true;
 
       string sNewFileFull = MergeInPluginFolder(PluginUpdateHandler.PluginsFolder) + sNewFile;
       string sOldFileFull = MergeInPluginFolder(PluginUpdateHandler.PluginsFolder) + sOldFile;
