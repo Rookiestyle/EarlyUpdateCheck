@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Translation>
-  <TranslationVersion>4</TranslationVersion>
+  <TranslationVersion>5</TranslationVersion>
   <item>
     <key>Active</key>
     <value>激活</value>
@@ -74,7 +74,14 @@
   <item>
     <key>TryUAC</key>
     <value>更新未能完成，要尝试其他方法吗？
-这可能会弹出 UAC 提示。</value>
+Windows 可能会要求管理员权限（UAC）。</value>
+  </item>
+  <item>
+    <key>TryUACDeleteOldPluginFiles</key>
+    <value>{0} 发现了一些之前更新时未能删除的旧插件文件。
+要现在删除这些文件吗？
+
+Windows 可能会要求管理员权限（UAC）。</value>
   </item>
   <item>
     <key>OpenTempFolder</key>
