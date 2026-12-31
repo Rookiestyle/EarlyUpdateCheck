@@ -10,7 +10,7 @@ can use ExternalPluginUpdatesUser.xml to remove certain plugins
 from one-click update
 -->
 <UpdateInfoExternList>
-	<Version>30</Version>
+	<Version>31</Version>
 	<UpdateInfoExtern>
 		<PluginName>WebAutoType</PluginName>
 		<PluginURL>https://sourceforge.net/projects/webautotype/</PluginURL>
@@ -759,6 +759,13 @@ from one-click update
     	<PluginURL>https://github.com/ArtyoZ/KeeUnicodeURL</PluginURL>
     	<PluginUpdateURL>https://github.com/ArtyoZ/KeeUnicodeURL/releases/latest/download/KeeUnicodeURL.plgx</PluginUpdateURL>
    		<UpdateMode>PlgxDirect</UpdateMode>
+		<AllowVersionStripping>False</AllowVersionStripping>
+	</UpdateInfoExtern>
+	<UpdateInfoExtern>
+		<PluginName>Fluent Theme</PluginName>
+		<PluginURL>https://github.com/WestMc002/KeePass-Fluent-Theme</PluginURL>
+		<PluginUpdateURL>https://github.com/WestMc002/KeePass-Fluent-Theme/releases/latest/download/FluentTheme.dll</PluginUpdateURL>
+		<UpdateMode>DllDirect</UpdateMode>
 		<AllowVersionStripping>False</AllowVersionStripping>
 	</UpdateInfoExtern>
 </UpdateInfoExternList>
